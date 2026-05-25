@@ -1,4 +1,4 @@
-import type { Ticker, OrderBook, OrderBookEntry, OHLCV, Balance, AccountBalances, Order } from '../../core/types.js';
+import type { Ticker, OrderBook, OrderBookEntry, OHLCV, Balance, AccountBalances, Order, Trade } from '../../core/types.js';
 import type { ExchangeMode } from '../../core/types.js';
 
 // ccxt unified types — using unknown for raw ccxt output, we validate shape at runtime
@@ -131,6 +131,38 @@ export function mapOrder(raw: CcxtOrder, mode: ExchangeMode): Order {
       : undefined,
     timestamp: raw.timestamp,
     updatedAt: raw.lastUpdateTimestamp,
+  };
+}
+
+type CcxtTrade = {
+  id: string;
+  order: string | undefined;
+  symbol: string;
+  side: string;
+  price: number;
+  amount: number;
+  cost: number;
+  fee: { currency: string; cost: number; rate?: number } | undefined;
+  takerOrMaker: string | undefined;
+  timestamp: number;
+};
+
+export function mapTrade(raw: CcxtTrade, mode: ExchangeMode): Trade {
+  return {
+    id: raw.id,
+    orderId: raw.order ?? '',
+    symbol: raw.symbol,
+    exchange: 'binance',
+    mode,
+    side: raw.side === 'buy' ? 'buy' : 'sell',
+    price: raw.price,
+    amount: raw.amount,
+    cost: raw.cost,
+    fee: raw.fee
+      ? { currency: raw.fee.currency, cost: raw.fee.cost, rate: raw.fee.rate }
+      : undefined,
+    maker: raw.takerOrMaker === 'maker',
+    timestamp: raw.timestamp,
   };
 }
 

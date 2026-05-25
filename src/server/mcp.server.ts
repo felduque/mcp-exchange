@@ -154,15 +154,19 @@ export async function createMcpServer(config: McpServerConfig): Promise<void> {
   // ─── get_open_orders ────────────────────────────────────────────────────────
   server.tool(
     'get_open_orders',
-    'Get all open orders. Optionally filter by symbol.',
+    'Get all open orders. Filter by symbol, side, or type.',
     {
       exchange: z.string().describe('Exchange ID, e.g. "binance"'),
       symbol: z.string().optional().describe('Trading pair to filter by, e.g. "BTC/USDT"'),
+      side: z.enum(['buy', 'sell']).optional().describe('Filter by side'),
+      type: z.enum(['market', 'limit', 'stop_limit', 'stop_market']).optional().describe('Filter by order type'),
     },
-    async ({ exchange, symbol }) => {
+    async ({ exchange, symbol, side, type }) => {
       try {
-        const orders = await registry.get(exchange).getOpenOrders({ exchange, symbol });
-        return ok({ exchange, symbol, count: orders.length, orders });
+        let orders = await registry.get(exchange).getOpenOrders({ exchange, symbol });
+        if (side) orders = orders.filter((o) => o.side === side);
+        if (type) orders = orders.filter((o) => o.type === type);
+        return ok({ exchange, symbol, side, type, count: orders.length, orders });
       } catch (e) {
         return errorResponse(e);
       }
@@ -314,21 +318,148 @@ export async function createMcpServer(config: McpServerConfig): Promise<void> {
   server.tool(
     'get_order_history',
     [
-      'Fetch historical orders for a symbol (all statuses: filled, cancelled, rejected).',
-      'Binance requires a symbol. Max 1000 results, max 24h time range per query.',
+      'Fetch historical orders for a symbol (all statuses: filled, cancelled, rejected, partial).',
+      'Binance requires a symbol. Max 1000 results.',
+      'When using since + until, the range must be ≤ 24 hours (Binance limitation).',
     ].join(' '),
     {
       exchange: z.string().describe('Exchange ID, e.g. "binance"'),
       symbol: z.string().describe('Trading pair, e.g. "BTC/USDT". Required for Binance.'),
-      since: z.number().int().optional().describe('Start time in Unix ms. Defaults to 24h ago.'),
-      limit: z.number().int().min(1).max(1000).optional().describe('Max number of orders to return. Default: 500.'),
+      since: z.number().int().optional().describe('Start time in Unix ms.'),
+      until: z.number().int().optional().describe('End time in Unix ms. Range with since must be ≤ 24h.'),
+      status: z.enum(['open', 'closed', 'canceled', 'partial', 'rejected']).optional().describe('Filter by order status.'),
+      side: z.enum(['buy', 'sell']).optional().describe('Filter by side.'),
+      limit: z.number().int().min(1).max(1000).optional().describe('Max results. Default: 500.'),
     },
-    async ({ exchange, symbol, since, limit }) => {
+    async ({ exchange, symbol, since, until, status, side, limit }) => {
       try {
-        const orders = await trading.getOrderHistory({ exchange, symbol, since, limit });
+        let orders = await trading.getOrderHistory({ exchange, symbol, since, until, limit });
+        if (status) orders = orders.filter((o) => o.status === status);
+        if (side) orders = orders.filter((o) => o.side === side);
         return ok({ exchange, symbol, count: orders.length, orders });
       } catch (e) {
         logger.error({ exchange, symbol, error: String(e) }, 'get_order_history failed');
+        return errorResponse(e);
+      }
+    },
+  );
+
+  // ─── get_closed_orders ──────────────────────────────────────────────────────
+  server.tool(
+    'get_closed_orders',
+    [
+      'Fetch fully executed (filled) orders for a symbol.',
+      'Convenience wrapper over get_order_history filtered to status=closed.',
+      'Binance requires a symbol. Range since→until must be ≤ 24h.',
+    ].join(' '),
+    {
+      exchange: z.string().describe('Exchange ID, e.g. "binance"'),
+      symbol: z.string().describe('Trading pair, e.g. "BTC/USDT"'),
+      since: z.number().int().optional().describe('Start time in Unix ms.'),
+      until: z.number().int().optional().describe('End time in Unix ms.'),
+      side: z.enum(['buy', 'sell']).optional().describe('Filter by side.'),
+      limit: z.number().int().min(1).max(1000).optional().describe('Max results. Default: 500.'),
+    },
+    async ({ exchange, symbol, since, until, side, limit }) => {
+      try {
+        let orders = await trading.getOrderHistory({ exchange, symbol, since, until, limit });
+        orders = orders.filter((o) => o.status === 'closed');
+        if (side) orders = orders.filter((o) => o.side === side);
+        return ok({ exchange, symbol, count: orders.length, orders });
+      } catch (e) {
+        logger.error({ exchange, symbol, error: String(e) }, 'get_closed_orders failed');
+        return errorResponse(e);
+      }
+    },
+  );
+
+  // ─── get_order ──────────────────────────────────────────────────────────────
+  server.tool(
+    'get_order',
+    'Get the current status and details of a single order by its ID.',
+    {
+      exchange: z.string().describe('Exchange ID, e.g. "binance"'),
+      orderId: z.string().describe('Exchange-assigned order ID'),
+      symbol: z.string().describe('Trading pair the order belongs to, e.g. "BTC/USDT"'),
+    },
+    async ({ exchange, orderId, symbol }) => {
+      try {
+        const order = await trading.getOrder(exchange, orderId, symbol);
+        return ok(order);
+      } catch (e) {
+        logger.error({ exchange, orderId, symbol, error: String(e) }, 'get_order failed');
+        return errorResponse(e);
+      }
+    },
+  );
+
+  // ─── get_trades ─────────────────────────────────────────────────────────────
+  server.tool(
+    'get_trades',
+    [
+      'Fetch your trade history (individual fills) for a symbol.',
+      'Each order can generate multiple trades. Useful for precise P&L calculation.',
+      'Binance requires a symbol. Range since→until must be ≤ 24h.',
+    ].join(' '),
+    {
+      exchange: z.string().describe('Exchange ID, e.g. "binance"'),
+      symbol: z.string().describe('Trading pair, e.g. "BTC/USDT"'),
+      since: z.number().int().optional().describe('Start time in Unix ms.'),
+      until: z.number().int().optional().describe('End time in Unix ms.'),
+      orderId: z.string().optional().describe('Filter trades by a specific order ID.'),
+      limit: z.number().int().min(1).max(1000).optional().describe('Max results. Default: 500.'),
+    },
+    async ({ exchange, symbol, since, until, orderId, limit }) => {
+      try {
+        const trades = await trading.getTrades({ exchange, symbol, since, until, orderId, limit });
+        return ok({ exchange, symbol, count: trades.length, trades });
+      } catch (e) {
+        logger.error({ exchange, symbol, error: String(e) }, 'get_trades failed');
+        return errorResponse(e);
+      }
+    },
+  );
+
+  // ─── get_ohlcv ──────────────────────────────────────────────────────────────
+  server.tool(
+    'get_ohlcv',
+    'Fetch OHLCV (candlestick) data for a trading pair. Useful for price analysis.',
+    {
+      exchange: z.string().describe('Exchange ID, e.g. "binance"'),
+      symbol: z.string().describe('Trading pair, e.g. "BTC/USDT"'),
+      timeframe: z
+        .enum(['1m', '5m', '15m', '1h', '4h', '1d', '1w'])
+        .describe('Candle interval'),
+      since: z.number().int().optional().describe('Start time in Unix ms.'),
+      limit: z.number().int().min(1).max(1000).optional().describe('Number of candles. Default: 100.'),
+    },
+    async ({ exchange, symbol, timeframe, since, limit }) => {
+      try {
+        const candles = await registry.get(exchange).getOHLCV({ exchange, symbol, timeframe, since, limit });
+        return ok({ exchange, symbol, timeframe, count: candles.length, candles });
+      } catch (e) {
+        logger.error({ exchange, symbol, timeframe, error: String(e) }, 'get_ohlcv failed');
+        return errorResponse(e);
+      }
+    },
+  );
+
+  // ─── ping_exchange ───────────────────────────────────────────────────────────
+  server.tool(
+    'ping_exchange',
+    'Check connectivity and API key validity for an exchange. Returns round-trip latency.',
+    {
+      exchange: z.string().describe('Exchange ID, e.g. "binance"'),
+    },
+    async ({ exchange }) => {
+      try {
+        const start = Date.now();
+        await registry.get(exchange).ping();
+        const latencyMs = Date.now() - start;
+        const info = registry.get(exchange).getInfo();
+        return ok({ exchange, mode: info.mode, status: 'ok', latencyMs });
+      } catch (e) {
+        logger.error({ exchange, error: String(e) }, 'ping_exchange failed');
         return errorResponse(e);
       }
     },
@@ -349,9 +480,10 @@ export async function createMcpServer(config: McpServerConfig): Promise<void> {
         const { maxOrderSizeUsd, maxDailyOrders, allowedSymbols } = securityConfig;
 
         const READ_TOOLS = [
-          'list_exchanges', 'get_ticker', 'get_orderbook',
-          'list_symbols', 'get_balances', 'get_open_orders', 'get_order_history',
-          'get_capabilities',
+          'list_exchanges', 'get_ticker', 'get_orderbook', 'list_symbols',
+          'get_balances', 'get_open_orders',
+          'get_order_history', 'get_closed_orders', 'get_order', 'get_trades',
+          'get_ohlcv', 'ping_exchange', 'get_capabilities',
         ] as const;
 
         const WRITE_TOOLS = [
@@ -359,9 +491,12 @@ export async function createMcpServer(config: McpServerConfig): Promise<void> {
         ] as const;
 
         const TOOL_NOTES: Record<string, string> = {
-          get_order_history: 'symbol is required (Binance limitation)',
-          cancel_all_orders: 'symbol is required — cannot cancel across all symbols at once (Binance limitation)',
+          get_order_history: 'symbol required; since+until range ≤ 24h (Binance limitation)',
+          get_closed_orders: 'symbol required; since+until range ≤ 24h (Binance limitation)',
+          get_trades: 'symbol required; since+until range ≤ 24h (Binance limitation)',
+          cancel_all_orders: 'symbol required — cannot cancel across all symbols at once (Binance limitation)',
           create_order: 'supported types: market, limit, stop_limit, stop_market',
+          get_open_orders: 'filterable by symbol, side, type',
         };
 
         const result = adapters.map((adapter) => {
@@ -407,8 +542,9 @@ export async function createMcpServer(config: McpServerConfig): Promise<void> {
   const tools = [
     'list_exchanges', 'get_ticker', 'get_orderbook', 'list_symbols',
     'get_balances', 'get_open_orders',
-    'create_order', 'cancel_order', 'cancel_all_orders', 'get_order_history',
-    'get_capabilities',
+    'create_order', 'cancel_order', 'cancel_all_orders',
+    'get_order_history', 'get_closed_orders', 'get_order', 'get_trades',
+    'get_ohlcv', 'ping_exchange', 'get_capabilities',
   ];
   logger.info({ tools }, 'MCP tools registered');
 

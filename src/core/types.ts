@@ -157,7 +157,32 @@ export interface GetOrdersParams {
   exchange: string;
   symbol?: Symbol;
   since?: number;
+  until?: number;
   limit?: number;
+}
+
+export interface GetTradesParams {
+  exchange: string;
+  symbol: Symbol;
+  since?: number;
+  until?: number;
+  limit?: number;
+  orderId?: string;
+}
+
+export interface Trade {
+  id: string;
+  orderId: string;
+  symbol: Symbol;
+  exchange: ExchangeId;
+  mode: ExchangeMode;
+  side: OrderSide;
+  price: number;
+  amount: number;
+  cost: number;
+  fee?: OrderFee;
+  maker: boolean;
+  timestamp: number;
 }
 
 export interface GetOHLCVParams {

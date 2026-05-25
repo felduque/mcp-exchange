@@ -1,4 +1,12 @@
-import type { CancelAllOrdersParams, CancelOrderParams, CreateOrderParams, GetOrdersParams, Order } from '../types.js';
+import type {
+  CancelAllOrdersParams,
+  CancelOrderParams,
+  CreateOrderParams,
+  GetOrdersParams,
+  GetTradesParams,
+  Order,
+  Trade,
+} from '../types.js';
 
 export interface ITrading {
   createOrder(params: CreateOrderParams): Promise<Order>;
@@ -7,4 +15,5 @@ export interface ITrading {
   getOpenOrders(params: GetOrdersParams): Promise<Order[]>;
   getOrderHistory(params: GetOrdersParams): Promise<Order[]>;
   getOrder(orderId: string, symbol: string): Promise<Order>;
+  getTrades(params: GetTradesParams): Promise<Trade[]>;
 }

@@ -4,7 +4,9 @@ import type {
   CancelOrderParams,
   CreateOrderParams,
   GetOrdersParams,
+  GetTradesParams,
   Order,
+  Trade,
 } from '../../core/types.js';
 
 export class TradingService {
@@ -28,5 +30,9 @@ export class TradingService {
 
   async getOrder(exchange: string, orderId: string, symbol: string): Promise<Order> {
     return this.registry.get(exchange).getOrder(orderId, symbol);
+  }
+
+  async getTrades(params: GetTradesParams): Promise<Trade[]> {
+    return this.registry.get(params.exchange).getTrades(params);
   }
 }

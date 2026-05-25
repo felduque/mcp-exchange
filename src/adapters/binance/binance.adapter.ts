@@ -32,12 +32,14 @@ import type {
   ExchangeMode,
   GetOHLCVParams,
   GetOrdersParams,
+  GetTradesParams,
   OHLCV,
   Order,
   OrderBook,
   Position,
   Symbol,
   Ticker,
+  Trade,
 } from '../../core/types.js';
 
 import { getBinanceEndpoints } from './binance.endpoints.js';
@@ -47,6 +49,7 @@ import {
   mapOrder,
   mapOrderBook,
   mapTicker,
+  mapTrade,
 } from './binance.mapper.js';
 
 export interface BinanceAdapterConfig {
@@ -194,11 +197,23 @@ export class BinanceAdapter implements IExchangeAdapter {
         'binance',
       );
     }
+    const extra = params.until ? { endTime: params.until } : undefined;
     const raw = await this.call(() =>
-      this.client.fetchOrders(params.symbol, params.since, params.limit),
+      this.client.fetchOrders(params.symbol, params.since, params.limit, extra),
     );
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- ccxt Order type differs from domain Order
     return (raw as any[]).map((o) => mapOrder(o, this.mode));
+  }
+
+  async getTrades(params: GetTradesParams): Promise<Trade[]> {
+    const extra: Record<string, unknown> = {};
+    if (params.until) extra['endTime'] = params.until;
+    if (params.orderId) extra['orderId'] = params.orderId;
+    const raw = await this.call(() =>
+      this.client.fetchMyTrades(params.symbol, params.since, params.limit, extra),
+    );
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- ccxt Trade type differs from domain Trade
+    return (raw as any[]).map((t) => mapTrade(t, this.mode));
   }
 
   async getOrder(orderId: string, symbol: string): Promise<Order> {
