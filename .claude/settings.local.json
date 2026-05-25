@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "WebFetch(domain:developers.binance.com)",
+      "WebFetch(domain:testnet.binance.vision)",
+      "WebFetch(domain:docs.ccxt.com)",
+      "WebFetch(domain:github.com)",
+      "WebFetch(domain:raw.githubusercontent.com)",
+      "Bash(npx tsc *)",
+      "Bash(npm run *)",
+      "Bash(npm test *)"
+    ]
+  }
+}

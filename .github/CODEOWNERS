@@ -1,0 +1,8 @@
+# Core and security — maintainer review required
+/src/core/     @maintainer
+/src/security/ @maintainer
+
+# Adapters — adapter authors own their folder
+/src/adapters/binance/ @maintainer
+/src/adapters/kraken/  @maintainer
+/src/adapters/bybit/   @maintainer
