@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { BinanceAdapter } from './adapters/binance/index.js';
 import { ExchangeRegistry } from './core/exchange.registry.js';
 import { getConfig } from './infra/config.js';
