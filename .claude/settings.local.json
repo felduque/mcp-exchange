@@ -8,7 +8,10 @@
       "WebFetch(domain:raw.githubusercontent.com)",
       "Bash(npx tsc *)",
       "Bash(npm run *)",
-      "Bash(npm test *)"
+      "Bash(npm test *)",
+      "Bash(Get-ChildItem -Path \"C:\\\\Users\\\\jfduq\\\\Documents\\\\proyectos\\\\mcp-exchange\" -Recurse -File)",
+      "Bash(Select-Object FullName)",
+      "Bash(npx eslint *)"
     ]
   }
 }

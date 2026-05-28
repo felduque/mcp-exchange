@@ -64,6 +64,48 @@ export interface OHLCV {
   volume: number;
 }
 
+// ─── Funding & derivatives market data ────────────────────────────────────────
+
+export interface FundingRate {
+  symbol: Symbol;
+  exchange: ExchangeId;
+  mode: ExchangeMode;
+  fundingRate: number;
+  timestamp: number;
+  fundingTimestamp?: number;
+  nextFundingTimestamp?: number;
+  nextFundingRate?: number;
+  markPrice?: number;
+  indexPrice?: number;
+  interval?: string;
+}
+
+export interface FundingRateHistoryEntry {
+  symbol: Symbol;
+  exchange: ExchangeId;
+  mode: ExchangeMode;
+  fundingRate: number;
+  timestamp: number;
+}
+
+export interface OpenInterestEntry {
+  symbol: Symbol;
+  exchange: ExchangeId;
+  mode: ExchangeMode;
+  openInterestAmount?: number;
+  openInterestValue?: number;
+  timestamp: number;
+}
+
+export interface LongShortRatioEntry {
+  symbol: Symbol;
+  exchange: ExchangeId;
+  mode: ExchangeMode;
+  timeframe?: string;
+  longShortRatio: number;
+  timestamp: number;
+}
+
 // ─── Account ──────────────────────────────────────────────────────────────────
 
 export interface Balance {
@@ -85,13 +127,99 @@ export interface Position {
   symbol: Symbol;
   exchange: ExchangeId;
   mode: ExchangeMode;
-  side: 'long' | 'short';
-  size: number;
-  entryPrice: number;
-  markPrice: number;
-  unrealizedPnl: number;
-  leverage: number;
+  side?: 'long' | 'short';
+  contracts?: number;
+  contractSize?: number;
+  leverage?: number;
+  entryPrice?: number;
+  markPrice?: number;
+  liquidationPrice?: number;
+  unrealizedPnl?: number;
+  realizedPnl?: number;
+  collateral?: number;
+  marginMode?: string;
+  hedged?: boolean;
+  initialMargin?: number;
+  maintenanceMargin?: number;
+  percentage?: number;
   timestamp: number;
+}
+
+export interface LeverageTierEntry {
+  tier?: number;
+  symbol?: Symbol;
+  currency?: string;
+  minNotional?: number;
+  maxNotional?: number;
+  maintenanceMarginRate?: number;
+  maxLeverage?: number;
+}
+
+export interface MarginModificationRecord {
+  symbol: string;
+  exchange: ExchangeId;
+  mode: ExchangeMode;
+  type?: string;
+  marginMode?: string;
+  amount?: number;
+  total?: number;
+  code?: string;
+  status?: string;
+  timestamp?: number;
+}
+
+// ─── Funding history / liquidations ───────────────────────────────────────────
+
+export interface FundingHistoryEntry {
+  symbol: Symbol;
+  exchange: ExchangeId;
+  mode: ExchangeMode;
+  code: string;
+  id: string;
+  amount: number;
+  timestamp: number;
+}
+
+export interface LiquidationRecord {
+  symbol: Symbol;
+  exchange: ExchangeId;
+  mode: ExchangeMode;
+  price: number;
+  contracts?: number;
+  contractSize?: number;
+  side?: string;
+  baseValue?: number;
+  quoteValue?: number;
+  timestamp?: number;
+}
+
+// ─── Ledger ───────────────────────────────────────────────────────────────────
+
+export interface LedgerRecord {
+  id?: string;
+  exchange: ExchangeId;
+  mode: ExchangeMode;
+  direction?: string;
+  account?: string;
+  referenceId?: string;
+  type?: string;
+  currency?: string;
+  amount?: number;
+  before?: number;
+  after?: number;
+  status?: string;
+  fee?: OrderFee;
+  timestamp?: number;
+}
+
+// ─── Trading fees ─────────────────────────────────────────────────────────────
+
+export interface TradingFeeRecord {
+  exchange: ExchangeId;
+  mode: ExchangeMode;
+  symbol?: Symbol;
+  maker?: number;
+  taker?: number;
 }
 
 // ─── Orders ───────────────────────────────────────────────────────────────────
@@ -128,6 +256,59 @@ export interface OrderFee {
   rate?: number;
 }
 
+export interface Trade {
+  id: string;
+  orderId: string;
+  symbol: Symbol;
+  exchange: ExchangeId;
+  mode: ExchangeMode;
+  side: OrderSide;
+  price: number;
+  amount: number;
+  cost: number;
+  fee?: OrderFee;
+  maker: boolean;
+  timestamp: number;
+}
+
+// ─── Params — market data ─────────────────────────────────────────────────────
+
+export interface GetOHLCVParams {
+  exchange: string;
+  symbol: Symbol;
+  timeframe: Timeframe;
+  since?: number;
+  limit?: number;
+}
+
+export interface GetFundingRateHistoryParams {
+  exchange: string;
+  symbol?: Symbol;
+  since?: number;
+  limit?: number;
+  until?: number;
+}
+
+export interface GetOpenInterestHistoryParams {
+  exchange: string;
+  symbol: Symbol;
+  timeframe?: string;
+  since?: number;
+  limit?: number;
+  until?: number;
+}
+
+export interface GetLongShortRatioParams {
+  exchange: string;
+  symbol?: Symbol;
+  timeframe?: string;
+  since?: number;
+  limit?: number;
+  until?: number;
+}
+
+// ─── Params — orders / trades ─────────────────────────────────────────────────
+
 export interface CreateOrderParams {
   exchange: string;
   symbol: Symbol;
@@ -137,6 +318,17 @@ export interface CreateOrderParams {
   price?: number;
   stopPrice?: number;
   clientOrderId?: string;
+  confirmationToken?: string;
+}
+
+export interface EditOrderParams {
+  exchange: string;
+  orderId: string;
+  symbol: Symbol;
+  type: OrderType;
+  side: OrderSide;
+  amount: number;
+  price?: number;
   confirmationToken?: string;
 }
 
@@ -161,6 +353,14 @@ export interface GetOrdersParams {
   limit?: number;
 }
 
+export interface GetOrderTradesParams {
+  exchange: string;
+  orderId: string;
+  symbol: Symbol;
+  since?: number;
+  limit?: number;
+}
+
 export interface GetTradesParams {
   exchange: string;
   symbol: Symbol;
@@ -170,25 +370,82 @@ export interface GetTradesParams {
   orderId?: string;
 }
 
-export interface Trade {
-  id: string;
-  orderId: string;
-  symbol: Symbol;
-  exchange: ExchangeId;
-  mode: ExchangeMode;
-  side: OrderSide;
-  price: number;
-  amount: number;
-  cost: number;
-  fee?: OrderFee;
-  maker: boolean;
-  timestamp: number;
+// ─── Params — account / positions ────────────────────────────────────────────
+
+export interface SetLeverageParams {
+  exchange: string;
+  leverage: number;
+  symbol?: Symbol;
 }
 
-export interface GetOHLCVParams {
+export interface SetMarginModeParams {
+  exchange: string;
+  marginMode: 'cross' | 'isolated';
+  symbol?: Symbol;
+}
+
+export interface AddReduceMarginParams {
   exchange: string;
   symbol: Symbol;
-  timeframe: Timeframe;
+  amount: number;
+}
+
+export interface GetFundingHistoryParams {
+  exchange: string;
+  symbol?: Symbol;
   since?: number;
   limit?: number;
+  until?: number;
+}
+
+export interface GetLiquidationsParams {
+  exchange: string;
+  symbol?: Symbol;
+  since?: number;
+  limit?: number;
+  until?: number;
+}
+
+export interface GetMarginAdjustmentHistoryParams {
+  exchange: string;
+  symbol?: Symbol;
+  type?: 'add' | 'reduce';
+  since?: number;
+  limit?: number;
+  until?: number;
+}
+
+// ─── Params — ledger / fees ───────────────────────────────────────────────────
+
+export interface GetLedgerParams {
+  exchange: string;
+  code?: string;
+  since?: number;
+  limit?: number;
+  until?: number;
+}
+
+// ─── Params — conversions ─────────────────────────────────────────────────────
+
+export interface GetConvertQuoteParams {
+  exchange: string;
+  fromCode: string;
+  toCode: string;
+  amount?: number;
+}
+
+export interface CreateConvertTradeParams {
+  exchange: string;
+  id: string;
+  fromCode: string;
+  toCode: string;
+  amount?: number;
+}
+
+export interface GetConvertHistoryParams {
+  exchange: string;
+  code?: string;
+  since?: number;
+  limit?: number;
+  until?: number;
 }

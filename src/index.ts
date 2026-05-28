@@ -23,6 +23,7 @@ async function main(): Promise<void> {
       mode: config.binance.mode,
       requestTimeoutMs: config.requestTimeoutMs,
     });
+    await adapter.loadTimeDifference();
     registry.register(adapter);
     logger.info({ mode: config.binance.mode }, 'Binance adapter registered');
   }
